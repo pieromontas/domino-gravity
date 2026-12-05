@@ -352,7 +352,7 @@ export class GameRoom {
     if (this.state.players.length === 4) {
       syncPartnershipRoster(this.state);
     }
-    this.engine.startRound(this.state, Date.now());
+    this.engine.startRound(this.state);
     this.state.lastAction = this.state.lastAction || 'Match started.';
     this.broadcastState();
     this.scheduleAiTurn();
@@ -402,7 +402,7 @@ export class GameRoom {
       return { ok: false, code: 'NOT_ROUND_END', message: 'No round to continue.' };
     }
     this.state.roundNumber++;
-    this.engine.startRound(this.state, Date.now());
+    this.engine.startRound(this.state);
     this.broadcastState();
     this.scheduleAiTurn();
     return { ok: true };

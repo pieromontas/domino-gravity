@@ -3,6 +3,8 @@ import { GameState, Tile } from './engine/types.js';
 export function redactGameState(state: GameState, viewerSeat: number): GameState {
   return {
     ...state,
+    // A shuffle seed replays every hand and the boneyard. Never send one.
+    seed: 0,
     openEnds: { ...state.openEnds },
     chain: state.chain.map((placed) => ({
       ...placed,

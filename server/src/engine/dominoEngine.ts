@@ -12,6 +12,7 @@ import {
   getHighestTile,
   handTotalPips,
   isDouble,
+  secureShuffleDeck,
   shuffleDeck
 } from './dominoDeck.js';
 import { ChainLayoutManager } from './chainPath.js';
@@ -43,7 +44,7 @@ export class DominoEngine {
   public createGame(
     playerConfigs: { id: string; name: string; avatar: string; isAI: boolean; aiDifficulty?: AIDifficulty; isHost?: boolean }[],
     targetScore: number = 100,
-    seed: number = Date.now()
+    seed?: number
   ): GameState {
     const players: Player[] = playerConfigs.map((cfg, idx) => ({
       ...cfg,
@@ -68,7 +69,7 @@ export class DominoEngine {
       lastAction: 'Game started',
       winnerSeat: null,
       ...emptyPartnershipFields(),
-      seed
+      seed: seed ?? 0
     };
 
     if (players.length === 4) {
@@ -80,9 +81,11 @@ export class DominoEngine {
   }
 
   /**
-   * Starts a new round: deals 7 tiles to each player, determines first turn or starts chain
+   * Starts a new round: deals 7 tiles to each player, determines first turn or starts chain.
+   * Pass a seed to replay a deterministic shuffle. Omit it for a CSPRNG deal
+   * that stores no replayable seed.
    */
-  public startRound(state: GameState, seed: number = Date.now()): void {
+  public startRound(state: GameState, seed?: number): void {
     this.layoutManager.reset();
     state.chain = [];
     state.openEnds = { left: null, right: null };
@@ -94,7 +97,11 @@ export class DominoEngine {
     state.tableCall = null;
     state.lastPassSeat = null;
 
-    const deck = shuffleDeck(generateDoubleSixDeck(), seed);
+    const secure = seed === undefined;
+    const deck = secure
+      ? secureShuffleDeck(generateDoubleSixDeck())
+      : shuffleDeck(generateDoubleSixDeck(), seed);
+    state.seed = secure ? 0 : seed;
     const handSize = 7;
 
     for (let i = 0; i < state.players.length; i++) {
