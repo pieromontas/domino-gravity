@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { WebSocket } from 'ws';
+import { generateDoubleSixDeck, getTileId, shuffleDeck } from './engine/dominoDeck.js';
 import { GameRoom } from './room.js';
 import { redactGameState, handsLeakInState } from './redact.js';
 import { deriveActivityRoomKey, isForbiddenGlobalRoom } from './roomKey.js';
@@ -219,9 +220,39 @@ describe('action authorization and redaction', () => {
     expect(alexView.players[1].handCount).toBe(7);
     expect(alexView.boneyard).toEqual([]);
     expect(alexView.boneyardCount).toBe(14);
+    expect(alexView.seed).toBe(0);
+    expect(samView.seed).toBe(0);
     expect(samView.players[1].hand.length).toBe(7);
     expect(samView.players[0].hand).toEqual([]);
     expect(JSON.stringify(alexView.players[1].hand)).not.toContain(JSON.stringify(room.state.players[1].hand[0]));
+    room.dispose();
+  });
+
+  it('deals multiplayer rounds without a timestamp seed that replays the hands', () => {
+    const room = new GameRoom('discord:g:c:shuffle', { graceMs: 50, aiDelayMs: 10_000 });
+    room.addAuthenticatedPlayer(session(store, 'Alex', 'user-alex'), mockSocket());
+    room.addAuthenticatedPlayer(session(store, 'Sam', 'user-sam'), mockSocket());
+
+    const before = Date.now();
+    expect(room.startGame('user-alex').ok).toBe(true);
+    const after = Date.now();
+
+    const dealt = room.state.players[0].hand.map(getTileId);
+    const all = [
+      ...room.state.players.flatMap((player) => player.hand),
+      ...room.state.boneyard
+    ].map(getTileId);
+    expect(all).toHaveLength(28);
+    expect(new Set(all).size).toBe(28);
+    expect(room.state.seed).toBe(0);
+    expect(redactGameState(room.state, 0).seed).toBe(0);
+
+    const openingFor = (seed: number) =>
+      shuffleDeck(generateDoubleSixDeck(), seed).slice(0, 7).map(getTileId);
+    expect(openingFor(0)).not.toEqual(dealt);
+    for (let t = before; t <= after; t++) {
+      expect(openingFor(t)).not.toEqual(dealt);
+    }
     room.dispose();
   });
 

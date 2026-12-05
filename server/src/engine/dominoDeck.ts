@@ -1,3 +1,4 @@
+import { randomInt } from 'crypto';
 import { Tile } from './types.js';
 
 /**
@@ -48,13 +49,28 @@ export function createPRNG(seed: number) {
 }
 
 /**
- * Deterministic Fisher-Yates shuffle with seed
+ * Deterministic Fisher-Yates shuffle with seed.
+ * Tests and explicit replays only. Multiplayer deals use secureShuffleDeck:
+ * this generator is 32-bit, so a timestamp seed can be searched from one hand.
  */
 export function shuffleDeck(deck: Tile[], seed: number = Date.now()): Tile[] {
   const prng = createPRNG(seed);
   const shuffled = [...deck];
   for (let i = shuffled.length - 1; i > 0; i--) {
     const j = Math.floor(prng() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+  }
+  return shuffled;
+}
+
+/**
+ * Fisher-Yates using crypto.randomInt. No seed is kept, so the deal cannot
+ * be replayed from game state or by guessing Date.now().
+ */
+export function secureShuffleDeck(deck: Tile[]): Tile[] {
+  const shuffled = [...deck];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
     [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
   return shuffled;
